@@ -1,6 +1,7 @@
 
 import tkinter as tk
 from tkinter import ttk
+
 from core.process_manager import get_process_list
 
 class Dashboard:
@@ -35,8 +36,16 @@ class Dashboard:
     def create_process_table(self):
         columns = ("PID", "Name", "Status", "PPID")
 
+        table_frame = tk.Frame(self.root)
+        table_frame.pack(
+            fill="both",
+            expand=True,
+            padx=20,
+            pady=20
+        )
+
         self.table = ttk.Treeview(
-            self.root,
+            table_frame,
             columns=columns,
             show="headings"
         )
@@ -45,11 +54,25 @@ class Dashboard:
             self.table.heading(column, text=column)
             self.table.column(column, width=200)
 
+        scrollbar = ttk.Scrollbar(
+            table_frame,
+            orient="vertical",
+            command=self.table.yview
+        )
+
+        self.table.configure(
+            yscrollcommand=scrollbar.set
+        )
+
         self.table.pack(
+            side="left",
             fill="both",
-            expand=True,
-            padx=20,
-            pady=20
+            expand=True
+        )
+
+        scrollbar.pack(
+            side="right",
+            fill="y"
         )
 
     def load_processes(self):
