@@ -1,9 +1,8 @@
+
 import tkinter as tk
-from tkinter import ttk
-
-from core.process_manager import get_process_list
+from tkinter import ttk, messagebox
+from core.process_manager import get_process_list, get_process_details
 class Dashboard:
-
     def __init__(self, root):
         self.root = root
         self.root.title("Process Management System")
@@ -18,7 +17,9 @@ class Dashboard:
         self.create_process_table()
         self.load_processes()
 
+    # Header
     def create_header(self):
+
         header = tk.Frame(
             self.root,
             bg="#1e293b",
@@ -56,11 +57,7 @@ class Dashboard:
             self.root,
             bg="#f4f6f9"
         )
-        search_frame.pack(
-            fill="x",
-            padx=20,
-            pady=(15, 0)
-        )
+        search_frame.pack(fill="x", padx=20, pady=(15, 0))
 
         tk.Label(
             search_frame,
@@ -139,6 +136,12 @@ class Dashboard:
             fill="y"
         )
 
+        # Double click to view details
+        self.table.bind(
+            "<Double-1>",
+            self.show_process_details
+        )
+
         self.status_label = tk.Label(
             self.root,
             text="Loading processes...",
@@ -157,8 +160,7 @@ class Dashboard:
 
         try:
             self.all_processes = get_process_list()
-
-            self.display_processes(self.all_processes)
+            self.search_process()
 
         except Exception as error:
             self.status_label.config(
@@ -188,28 +190,16 @@ class Dashboard:
             text=f"Processes Displayed: {len(processes)}"
         )
 
-        self.root.title(
-            f"Process Management System - {len(processes)} Processes"
-        )
-
-    # Search by PID or Name
+    # Search Processes
     def search_process(self, event=None):
 
         query = self.search_entry.get().strip().lower()
 
-        if not query:
-            self.display_processes(self.all_processes)
-            return
-
-        filtered_processes = []
-
-        for process in self.all_processes:
-
-            name = str(process.get("name", "")).lower()
-            pid = str(process.get("pid", ""))
-
-            if query in name or query in pid:
-                filtered_processes.append(process)
+        filtered_processes = [
+            process for process in self.all_processes
+            if query in str(process.get("name", "")).lower()
+            or query in str(process.get("pid", ""))
+        ]
 
         self.display_processes(filtered_processes)
 
@@ -218,3 +208,105 @@ class Dashboard:
 
         self.search_entry.delete(0, tk.END)
         self.display_processes(self.all_processes)
+
+    # Show Process Details
+    def show_process_details(self, event=None):
+
+        selected_item = self.table.selection()
+
+        if not selected_item:
+            messagebox.showwarning(
+                "Selection Required",
+                "Please select a process first."
+            )
+            return
+
+        values = self.table.item(
+            selected_item[0],
+            "values"
+        )
+
+        pid = int(values[0])
+
+        details = get_process_details(pid)
+
+        if details is None:
+            messagebox.showerror(
+                "Process Error",
+                "Process is no longer available or access is denied."
+            )
+            return
+
+        details_window = tk.Toplevel(self.root)
+        details_window.title("Process Details")
+        details_window.geometry("500x450")
+        details_window.configure(bg="#f4f6f9")
+
+        tk.Label(
+            details_window,
+            text="Process Details",
+            font=("Arial", 18, "bold"),
+            bg="#1e293b",
+            fg="white",
+            pady=15
+        ).pack(fill="x")
+
+        parent_name = details.get("parent") or "N/A"
+
+        information = [
+            ("Process ID (PID)", details.get("pid")),
+            ("Process Name", details.get("name")),
+            ("Status", details.get("status")),
+            ("Parent PID", details.get("ppid")),
+            ("Parent Process", parent_name)
+        ]
+
+        for label, value in information:
+
+            row = tk.Frame(
+                details_window,
+                bg="white",
+                padx=15,
+                pady=10
+            )
+            row.pack(fill="x", padx=15, pady=4)
+
+            tk.Label(
+                row,
+                text=label,
+                font=("Arial", 10, "bold"),
+                bg="white"
+            ).pack(side="left")
+
+            tk.Label(
+                row,
+                text=str(value),
+                font=("Arial", 10),
+                bg="white"
+            ).pack(side="right")
+
+        # Child Processes
+        tk.Label(
+            details_window,
+            text="Child Processes",
+            font=("Arial", 12, "bold"),
+            bg="#f4f6f9"
+        ).pack(pady=10)
+
+        children = details.get("children", [])
+
+        if children:
+            for child in children:
+                tk.Label(
+                    details_window,
+                    text=f"PID: {child['pid']} | Name: {child['name']}",
+                    bg="#f4f6f9",
+                    font=("Arial", 10)
+                ).pack()
+        else:
+            tk.Label(
+                details_window,
+                text="No child processes found.",
+                bg="#f4f6f9"
+            ).pack()
+
